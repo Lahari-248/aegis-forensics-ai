@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}{{ case.case_code }} | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Case Dossier{% endblock %}
+{% block page_title %}{{ case.case_code }} &mdash; {{ case.title }}{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-info-circle text-info me-2"></i>Case Summary &amp; Metadata</h2>
+        <div class="d-flex gap-2">
+          <span class="badge badge-soft-warning">{{ case.priority }} Priority</span>
+          <span class="badge badge-soft-cyan">{{ case.status }}</span>
+        </div>
+      </div>
+      <div class="cyber-card-body">
+        <p class="mb-3">{{ case.description }}</p>
+        <div class="row g-3 small text-muted">
+          <div class="col-md-4"><strong class="text-light">Category:</strong><br>{{ case.category }}</div>
+          <div class="col-md-4"><strong class="text-light">Lead Investigator:</strong><br>{{ case.investigator.full_name }} ({{ case.investigator.badge_id or case.investigator.username }})</div>
+          <div class="col-md-4"><strong class="text-light">Created (UTC):</strong><br>{{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+        </div>
+
+        <hr class="border-secondary my-3">
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('evidence.list_evidence', case_id=case.id) }}" class="btn btn-sm btn-cyber"><i class="bi bi-upload me-1"></i> Upload Evidence</a>
+          <a href="{{ url_for('custody.view_custody', case_id=case.id) }}" class="btn btn-sm btn-outline-info"><i class="bi bi-link-45deg me-1"></i> Chain of Custody</a>
+          {% if has_endpoint('url_forensics.analyze_url_view') %}
+          <a href="{{ url_for('url_forensics.analyze_url_view', case_id=case.id) }}" class="btn btn-sm btn-outline-info"><i class="bi bi-globe2 me-1"></i> Analyze URL</a>
+          {% endif %}
+          {% if has_endpoint('findings.findings_home') %}
+          <a href="{{ url_for('findings.findings_home', case_id=case.id) }}" class="btn btn-sm btn-outline-info"><i class="bi bi-journal-check me-1"></i> Findings</a>
+          {% endif %}
+          {% if has_endpoint('reports.reports_home') %}
+          <a href="{{ url_for('reports.reports_home', case_id=case.id) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-pdf me-1"></i> PDF Reports</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cyber-card mb-3">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-pencil-square text-info me-2"></i>Update Case</h2>
+      </div>
+      <div class="cyber-card-body">
+        <form method="post" action="{{ url_for('cases.update_case', case_id=case.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small">Title</label>
+            <input type="text" class="form-control form-control-sm" name="title" value="{{ case.title }}" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Description</label>
+            <textarea class="form-control form-control-sm" name="description" rows="2" required>{{ case.description }}</textarea>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small">Priority</label>
+              <select class="form-select form-select-sm" name="priority">
+                {% for pr in priorities %}
+                <option value="{{ pr }}" {% if case.priority == pr %}selected{% endif %}>{{ pr }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small">Status</label>
+              <select class="form-select form-select-sm" name="status">
+                {% for st in statuses %}
+                <option value="{{ st }}" {% if case.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <input type="hidden" name="category" value="{{ case.category }}">
+          <input type="hidden" name="incident_date" value="{{ case.incident_date or '' }}">
+          <button type="submit" class="btn btn-sm btn-outline-info w-100 mt-1">Save Case Changes</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="cyber-card border-danger">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold text-danger"><i class="bi bi-trash3 me-2"></i>Delete Case Safeguard</h2>
+      </div>
+      <div class="cyber-card-body">
+        <form method="post" action="{{ url_for('cases.delete_case', case_id=case.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <p class="small text-muted mb-2">Deleting removes linked evidence, custody logs, and reports. Type <code class="text-danger">{{ case.case_code }}</code> to confirm.</p>
+          <input type="text" class="form-control form-control-sm mb-2" name="confirm_case_code" placeholder="{{ case.case_code }}" required>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="confirm_ack" value="yes" id="confirmAck" required>
+            <label class="form-check-label small text-muted" for="confirmAck">I confirm permanent case deletion</label>
+          </div>
+          <button type="submit" class="btn btn-sm btn-outline-danger w-100">Delete Case Permanently</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-hdd-stack text-info me-2"></i>Linked Evidence ({{ evidence_items|length }})</h2>
+    <a href="{{ url_for('evidence.list_evidence', case_id=case.id) }}" class="btn btn-sm btn-outline-info">Add Evidence</a>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Evidence ID</th>
+            <th>Type</th>
+            <th>Name / URL</th>
+            <th>SHA-256 Digest</th>
+            <th>Status</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in evidence_items %}
+          <tr>
+            <td class="mono small text-info">{{ ev.evidence_code }}</td>
+            <td><span class="badge badge-soft-secondary">{{ ev.evidence_type|upper }}</span></td>
+            <td class="small">{{ ev.submitted_url or ev.original_filename }}</td>
+            <td><span class="hash-pill">{{ ev.sha256_hash[:24] }}...</span></td>
+            <td><span class="badge badge-soft-cyan">{{ ev.status }}</span></td>
+            <td><a href="{{ url_for('evidence.evidence_details', evidence_id=ev.id) }}" class="btn btn-sm btn-outline-info">Inspect</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">No evidence linked to this case yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-6">
+    <div class="cyber-card">
+      <div class="cyber-card-header"><h3 class="h6 mb-0 fw-bold">AI Predictions ({{ ai_predictions|length }})</h3></div>
+      <div class="cyber-card-body">
+        {% for p in ai_predictions %}
+        <div class="d-flex justify-content-between border-bottom border-secondary py-2 small">
+          <span class="text-truncate me-2">{{ p.target_url }}</span>
+          <span class="badge {{ 'badge-soft-danger' if p.predicted_label == 1 else 'badge-soft-success' }}">{{ p.predicted_class }} ({{ (p.confidence*100)|round(1) }}%)</span>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No AI phishing predictions run for this case yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="cyber-card">
+      <div class="cyber-card-header"><h3 class="h6 mb-0 fw-bold">Integrity Checks &amp; Reports</h3></div>
+      <div class="cyber-card-body">
+        <p class="small text-muted mb-1">Integrity Verifications: <strong class="text-light">{{ integrity_checks|length }}</strong></p>
+        <p class="small text-muted mb-1">Investigation Findings: <strong class="text-light">{{ findings|length }}</strong></p>
+        <p class="small text-muted mb-0">Generated PDF Reports: <strong class="text-light">{{ reports|length }}</strong></p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

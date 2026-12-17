@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+instance/*.db
+uploads/original/*
+uploads/analysis_copies/*
+reports/*.pdf
+!uploads/original/.gitkeep
+!uploads/analysis_copies/.gitkeep
+!reports/.gitkeep
+.env

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Investigator Login | {{ config.APP_NAME }}{% endblock %}
+{% block auth_content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="text-center mb-4">
+      <div class="brand-icon mx-auto mb-3" style="width: 54px; height: 54px; font-size: 1.4rem;">
+        <i class="bi bi-shield-lock-fill"></i>
+      </div>
+      <h1 class="h4 fw-bold mb-1">{{ config.APP_NAME }}</h1>
+      <p class="text-muted small mb-0">AI-Based Digital Forensics &amp; Cybercrime Investigation System</p>
+    </div>
+
+    <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="username">Investigator Username or Email</label>
+        <div class="input-group">
+          <span class="input-group-text bg-dark border-secondary text-info"><i class="bi bi-person-badge"></i></span>
+          <input type="text" class="form-control" id="username" name="username" placeholder="e.g. investigator01" required autofocus>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="password">Password</label>
+        <div class="input-group">
+          <span class="input-group-text bg-dark border-secondary text-info"><i class="bi bi-key"></i></span>
+          <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="remember" name="remember">
+          <label class="form-check-label small text-muted" for="remember">Keep session active</label>
+        </div>
+        <span class="small text-info"><i class="bi bi-lock"></i> Protected Session</span>
+      </div>
+
+      <button type="submit" class="btn btn-cyber w-100 py-2 mb-3">
+        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Investigation Console
+      </button>
+    </form>
+
+    <div class="text-center border-top border-secondary pt-3">
+      <span class="small text-muted">New investigator?</span>
+      <a href="{{ url_for('auth.register') }}" class="small text-info text-decoration-none fw-semibold ms-1">Register Investigator Account</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

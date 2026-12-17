@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}URL Analysis | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Offline Lexical Forensics{% endblock %}
+{% block page_title %}Suspicious URL Structural &amp; Lexical Analysis{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-globe2 text-info me-2"></i>Inspect URL Offline</h2>
+        <span class="badge badge-soft-warning">No Network Request Sent</span>
+      </div>
+      <div class="cyber-card-body">
+        <form method="post" action="{{ url_for('url_forensics.analyze_url_view') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="case_id">Investigation Case</label>
+            <select class="form-select" id="case_id" name="case_id" required>
+              <option value="">Select Case...</option>
+              {% for c in cases %}
+              <option value="{{ c.id }}" {% if selected_case_id == c.id %}selected{% endif %}>{{ c.case_code }} &mdash; {{ c.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="evidence_id">Optional Linked URL Evidence</label>
+            <select class="form-select" id="evidence_id" name="evidence_id">
+              <option value="">None (Standalone Case URL)</option>
+              {% for ev in url_evidence %}
+              <option value="{{ ev.id }}" {% if prefill_evidence_id == ev.id %}selected{% endif %}>{{ ev.evidence_code }} &mdash; {{ ev.submitted_url[:50] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="url">Target URL String</label>
+            <input type="text" class="form-control" id="url" name="url" value="{{ prefill_url }}" placeholder="https://example.com/login?verify=1" required>
+          </div>
+          <button type="submit" class="btn btn-cyber w-100"><i class="bi bi-cpu me-1"></i> Extract URL Features</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-exclamation-triangle text-info me-2"></i>Rule-Based Suspicious Pattern Report</h2>
+        {% if active_record %}
+        <span class="badge {{ 'badge-soft-danger' if active_record.rule_risk_level == 'High' else ('badge-soft-warning' if active_record.rule_risk_level == 'Medium' else 'badge-soft-success') }}">
+          Rule Risk: {{ active_record.rule_risk_level }} ({{ active_record.rule_risk_score }}/100)
+        </span>
+        {% endif %}
+      </div>
+      <div class="cyber-card-body">
+        {% if active_record %}
+          <div class="hash-pill mb-3">{{ active_record.url }}</div>
+          <div class="row g-2 small mb-3">
+            <div class="col-md-3"><strong>Scheme:</strong> {{ active_record.scheme or 'N/A' }}</div>
+            <div class="col-md-4"><strong>Domain:</strong> {{ active_record.domain }}</div>
+            <div class="col-md-3"><strong>Subdomain:</strong> {{ active_record.subdomain or 'None' }}</div>
+            <div class="col-md-2"><strong>TLD:</strong> {{ active_record.tld or 'N/A' }}</div>
+          </div>
+
+          <h3 class="h6 text-info fw-bold">Heuristic Indicators (Distinct from AI/ML Prediction)</h3>
+          {% for pat in active_patterns %}
+          <div class="p-2 mb-2 rounded bg-dark border border-secondary small">
+            <div class="d-flex justify-content-between">
+              <strong class="text-warning">{{ pat.indicator }}</strong>
+              <span class="badge badge-soft-warning">{{ pat.severity }}</span>
+            </div>
+            <div class="text-muted">{{ pat.reason }}</div>
+          </div>
+          {% else %}
+          <div class="p-2 rounded bg-dark border border-secondary small text-success">
+            No heuristic URL anomalies flagged by rule engine.
+          </div>
+          {% endfor %}
+
+          {% if has_endpoint('ai_detection.detect_phishing') %}
+          <div class="mt-3">
+            <a href="{{ url_for('ai_detection.detect_phishing', case_id=active_record.case_id, url=active_record.url, url_analysis_id=active_record.id) }}" class="btn btn-sm btn-cyber">
+              <i class="bi bi-shield-exclamation me-1"></i> Run AI Phishing Classification + SHAP/LIME
+            </a>
+          </div>
+          {% endif %}
+        {% else %}
+          <p class="small text-muted mb-0">Submit a URL on the left to inspect its parsed components and rule-based suspicious indicators.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if active_record %}
+<div class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-table text-info me-2"></i>Extracted Lexical Feature Vector (24 Features)</h2>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Feature Name</th>
+            <th>Extracted Value</th>
+            <th>Forensic Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fname in feature_names %}
+          <tr>
+            <td class="mono small text-info">{{ fname }}</td>
+            <td class="fw-bold">{{ active_features.get(fname) }}</td>
+            <td class="small text-muted">{{ feature_descriptions.get(fname) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-clock-history text-info me-2"></i>Recent URL Analyses</h2>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Domain</th>
+            <th>URL</th>
+            <th>Rule Risk</th>
+            <th>Timestamp</th>
+            <th>Inspect</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in analyses %}
+          <tr>
+            <td class="mono small">{{ item.case.case_code }}</td>
+            <td class="small">{{ item.domain }}</td>
+            <td class="small text-truncate" style="max-width: 280px;">{{ item.url }}</td>
+            <td><span class="badge badge-soft-warning">{{ item.rule_risk_level }} ({{ item.rule_risk_score }})</span></td>
+            <td class="small text-muted">{{ item.analyzed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td><a href="{{ url_for('url_forensics.analyze_url_view', selected=item.id) }}" class="btn btn-sm btn-outline-info">View</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">No URL analyses recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

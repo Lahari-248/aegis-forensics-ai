@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Settings | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Investigator Account{% endblock %}
+{% block page_title %}Account &amp; Security Settings{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="cyber-card">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-person-gear text-info me-2"></i>Investigator Profile</h2>
+      </div>
+      <div class="cyber-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="profile">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Username</label>
+            <input type="text" class="form-control" value="{{ current_user.username }}" disabled>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Email</label>
+            <input type="text" class="form-control" value="{{ current_user.email }}" disabled>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="full_name">Full Name</label>
+            <input type="text" class="form-control" id="full_name" name="full_name" value="{{ current_user.full_name }}" required>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="badge_id">Badge ID</label>
+              <input type="text" class="form-control" id="badge_id" name="badge_id" value="{{ current_user.badge_id or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold" for="department">Department</label>
+              <input type="text" class="form-control" id="department" name="department" value="{{ current_user.department }}">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-cyber"><i class="bi bi-save me-1"></i> Save Profile</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="cyber-card">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-key text-info me-2"></i>Change Password</h2>
+      </div>
+      <div class="cyber-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="password">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="current_password">Current Password</label>
+            <input type="password" class="form-control" id="current_password" name="current_password" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="new_password">New Password</label>
+            <input type="password" class="form-control" id="new_password" name="new_password" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="confirm_password">Confirm New Password</label>
+            <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+          </div>
+          <button type="submit" class="btn btn-outline-info"><i class="bi bi-shield-lock me-1"></i> Update Password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

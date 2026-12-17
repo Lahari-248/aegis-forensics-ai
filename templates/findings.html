@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Investigation Findings | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Consolidated Case Intelligence{% endblock %}
+{% block page_title %}Investigation Findings &amp; Conclusions{% endblock %}
+
+{% block content %}
+<div class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-folder-check text-info me-2"></i>Select Case Dossier</h2>
+    <form method="get" class="d-flex gap-2">
+      <select class="form-select form-select-sm" name="case_id" onchange="this.form.submit()">
+        {% for c in cases %}
+        <option value="{{ c.id }}" {% if selected_case and selected_case.id == c.id %}selected{% endif %}>
+          {{ c.case_code }} &mdash; {{ c.title }}
+        </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  {% if selected_case and automated_summary %}
+  <div class="cyber-card-body">
+    <div class="row g-3 mb-3">
+      <div class="col-md-2"><div class="stat-card"><div class="stat-label">Evidence</div><div class="stat-value">{{ automated_summary.stats.evidence_count }}</div></div></div>
+      <div class="col-md-2"><div class="stat-card"><div class="stat-label">File Forensics</div><div class="stat-value">{{ automated_summary.stats.forensic_count }}</div></div></div>
+      <div class="col-md-2"><div class="stat-card"><div class="stat-label">URL Checks</div><div class="stat-value">{{ automated_summary.stats.url_count }}</div></div></div>
+      <div class="col-md-2"><div class="stat-card"><div class="stat-label">Phishing AI</div><div class="stat-value text-danger">{{ automated_summary.stats.phishing_count }}</div></div></div>
+      <div class="col-md-2"><div class="stat-card"><div class="stat-label">Legitimate AI</div><div class="stat-value text-success">{{ automated_summary.stats.legit_count }}</div></div></div>
+      <div class="col-md-2"><div class="stat-card"><div class="stat-label">Hash Mismatch</div><div class="stat-value text-warning">{{ automated_summary.stats.mismatch_count }}</div></div></div>
+    </div>
+
+    <div class="p-3 rounded bg-dark border border-info mb-3">
+      <div class="small fw-bold text-info mb-2"><i class="bi bi-robot me-1"></i>Automated Investigation Summary (Derived from Actual Stored Records)</div>
+      <ul class="small mb-0">
+        {% for line in automated_summary.summary_lines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('reports.reports_home', case_id=selected_case.id) }}" class="btn btn-sm btn-cyber">
+        <i class="bi bi-file-earmark-pdf me-1"></i> Generate Case PDF Report
+      </a>
+    </div>
+  </div>
+  {% else %}
+  <div class="cyber-card-body text-muted small">Create an investigation case first to inspect consolidated findings.</div>
+  {% endif %}
+</div>
+
+{% if selected_case %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-pencil-square text-info me-2"></i>Add Manual Investigator Conclusion</h2>
+        <span class="badge badge-soft-warning">Human Assessment</span>
+      </div>
+      <div class="cyber-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="case_id" value="{{ selected_case.id }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="title">Finding Title</label>
+            <input type="text" class="form-control" id="title" name="title" placeholder="e.g. Phishing Campaign Corroboration" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="severity">Severity Assessment</label>
+            <select class="form-select" id="severity" name="severity">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+              <option value="Critical">Critical</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="investigator_conclusion">Investigator Observations &amp; Conclusion</label>
+            <textarea class="form-control" id="investigator_conclusion" name="investigator_conclusion" rows="5" placeholder="Document manual forensic verification, corroborating context, and recommended actions..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-cyber w-100"><i class="bi bi-save me-1"></i> Save Investigator Conclusion</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-journal-check text-info me-2"></i>Recorded Investigator Conclusions ({{ manual_findings|length }})</h2>
+      </div>
+      <div class="cyber-card-body">
+        {% for mf in manual_findings %}
+        <div class="p-3 mb-3 rounded bg-dark border border-secondary">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="text-info">{{ mf.title }}</strong>
+            <span class="badge badge-soft-warning">{{ mf.severity }}</span>
+          </div>
+          <div class="small mb-2">{{ mf.investigator_conclusion }}</div>
+          <div class="small text-muted">
+            Recorded by {{ mf.author.full_name }} &bull; {{ mf.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+          </div>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No manual investigator conclusions recorded for {{ selected_case.case_code }} yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

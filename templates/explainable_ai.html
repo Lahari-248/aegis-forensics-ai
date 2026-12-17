@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Explainable AI | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Transparent Model Reasoning{% endblock %}
+{% block page_title %}Explainable AI (SHAP &amp; LIME){% endblock %}
+
+{% block content %}
+<div class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-diagram-3 text-info me-2"></i>Select Stored AI Prediction to Inspect</h2>
+    <form method="get" class="d-flex gap-2">
+      <select class="form-select form-select-sm" name="prediction_id" onchange="this.form.submit()">
+        {% for p in predictions %}
+        <option value="{{ p.id }}" {% if active_pred and active_pred.id == p.id %}selected{% endif %}>
+          #{{ p.id }} &bull; {{ p.model_name }} &bull; {{ p.predicted_class }} &bull; {{ p.target_url[:45] }}
+        </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  {% if active_pred %}
+  <div class="cyber-card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div class="hash-pill flex-grow-1">{{ active_pred.target_url }}</div>
+      <span class="badge {{ 'badge-soft-danger' if active_pred.predicted_label == 1 else 'badge-soft-success' }} px-3 py-2">
+        {{ active_pred.predicted_class }} &bull; {{ (active_pred.confidence * 100)|round(2) }}% Confidence ({{ active_pred.model_name }})
+      </span>
+    </div>
+    <div class="p-3 rounded bg-dark border border-info small">
+      <strong class="text-info">Generated Explanation:</strong> {{ active_pred.natural_language_explanation }}
+    </div>
+  </div>
+  {% else %}
+  <div class="cyber-card-body text-muted small">No AI predictions available yet. Run a prediction in AI Detection first.</div>
+  {% endif %}
+</div>
+
+{% if active_pred %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-bar-chart-steps text-info me-2"></i>{{ shap_data.get('method', 'SHAP Feature Attribution') }}</h2>
+        <span class="badge badge-soft-cyan">+ Phishing / - Legitimate</span>
+      </div>
+      <div class="cyber-card-body">
+        <canvas id="shapChart" height="260"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-sliders text-info me-2"></i>{{ lime_data.get('method', 'LIME Local Explanation') }}</h2>
+        <span class="badge badge-soft-secondary">Local Surrogate Weights</span>
+      </div>
+      <div class="cyber-card-body">
+        <div class="table-responsive">
+          <table class="table table-cyber align-middle">
+            <thead>
+              <tr>
+                <th>LIME Feature Condition / Token</th>
+                <th>Weight</th>
+                <th>Impact Direction</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lw in lime_data.get('local_weights', []) %}
+              <tr>
+                <td class="mono small">{{ lw.rule }}</td>
+                <td class="fw-bold {{ 'text-danger' if lw.weight > 0 else 'text-success' }}">{{ lw.weight }}</td>
+                <td>
+                  <span class="badge {{ 'badge-soft-danger' if lw.direction == 'phishing' else ('badge-soft-success' if lw.direction == 'legitimate' else 'badge-soft-secondary') }}">
+                    {{ lw.direction|title }}
+                  </span>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="text-center text-muted py-3">No LIME weights recorded.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="cyber-card">
+      <div class="cyber-card-header"><h3 class="h6 mb-0 fw-bold text-danger">Top Positive Contributors (Towards Phishing)</h3></div>
+      <div class="cyber-card-body">
+        {% for f in shap_data.get('positive_contributors', []) %}
+        <div class="d-flex justify-content-between border-bottom border-secondary py-2 small">
+          <span>{{ f.label }}</span>
+          <span class="mono text-danger fw-bold">+{{ f.contribution }}</span>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No strong positive phishing contributors.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="cyber-card">
+      <div class="cyber-card-header"><h3 class="h6 mb-0 fw-bold text-success">Top Negative Contributors (Towards Legitimate)</h3></div>
+      <div class="cyber-card-body">
+        {% for f in shap_data.get('negative_contributors', []) %}
+        <div class="d-flex justify-content-between border-bottom border-secondary py-2 small">
+          <span>{{ f.label }}</span>
+          <span class="mono text-success fw-bold">{{ f.contribution }}</span>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No strong legitimate contributors.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if active_pred %}
+<script>
+const shapFeatures = {{ shap_data.get('top_features', []) | tojson }};
+if (shapFeatures.length) {
+  new Chart(document.getElementById('shapChart'), {
+    type: 'bar',
+    data: {
+      labels: shapFeatures.map(f => f.feature + ' (' + f.value + ')'),
+      datasets: [{
+        label: 'SHAP Contribution',
+        data: shapFeatures.map(f => f.contribution),
+        backgroundColor: shapFeatures.map(f => f.contribution >= 0 ? 'rgba(244, 63, 94, 0.75)' : 'rgba(16, 185, 129, 0.75)'),
+        borderColor: shapFeatures.map(f => f.contribution >= 0 ? '#f43f5e' : '#10b981'),
+        borderWidth: 1
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+        y: { ticks: { color: '#e2e8f0' }, grid: { display: false } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+</script>
+{% endif %}
+{% endblock %}

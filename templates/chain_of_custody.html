@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Chain of Custody | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Append-Only Audit Ledger{% endblock %}
+{% block page_title %}Evidence Chain of Custody{% endblock %}
+
+{% block content %}
+<div class="alert alert-info small mb-4">
+  <i class="bi bi-info-circle me-1"></i>
+  <strong>Forensic Note:</strong> Custody records are append-only inside the application and distinguish between the preserved original evidence, isolated analysis copies, and derived analysis results. SHA-256 verification demonstrates hash consistency against the recorded digest; legal admissibility depends on formal organizational and procedural controls beyond software hashing alone.
+</div>
+
+<div class="cyber-card mb-4">
+  <div class="cyber-card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold" for="case_id">Filter by Case</label>
+        <select class="form-select" id="case_id" name="case_id">
+          <option value="">All Cases</option>
+          {% for c in cases %}
+          <option value="{{ c.id }}" {% if selected_case_id == c.id %}selected{% endif %}>{{ c.case_code }} &mdash; {{ c.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold" for="evidence_id">Filter by Evidence</label>
+        <select class="form-select" id="evidence_id" name="evidence_id">
+          <option value="">All Evidence</option>
+          {% for ev in evidence_items %}
+          <option value="{{ ev.id }}" {% if selected_evidence_id == ev.id %}selected{% endif %}>{{ ev.evidence_code }} &mdash; {{ ev.original_filename }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-cyber w-100">Apply Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-journal-text text-info me-2"></i>Custody Ledger ({{ logs|length }} Entries)</h2>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Evidence ID</th>
+            <th>Case ID</th>
+            <th>Action Performed</th>
+            <th>Investigator</th>
+            <th>Previous Hash</th>
+            <th>Current Hash</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="small text-muted text-nowrap">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td class="mono small"><a href="{{ url_for('evidence.evidence_details', evidence_id=log.evidence_id) }}" class="text-info">{{ log.evidence.evidence_code }}</a></td>
+            <td class="mono small">{{ log.case.case_code }}</td>
+            <td><span class="badge badge-soft-cyan">{{ log.action_performed }}</span></td>
+            <td class="small">{{ log.actor.full_name }}</td>
+            <td class="mono small text-muted">{{ (log.previous_hash[:12] ~ '...') if log.previous_hash else 'N/A (Initial)' }}</td>
+            <td class="mono small text-info">{{ log.current_hash[:12] }}...</td>
+            <td class="small">{{ log.action_description }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-4">No custody entries recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

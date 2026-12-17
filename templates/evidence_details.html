@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ evidence.evidence_code }} | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Evidence Dossier{% endblock %}
+{% block page_title %}{{ evidence.evidence_code }} &mdash; {{ evidence.original_filename }}{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-shield-lock text-info me-2"></i>Preserved Artifact Record</h2>
+        <span class="badge badge-soft-cyan">{{ evidence.status }}</span>
+      </div>
+      <div class="cyber-card-body">
+        <div class="row g-3 small">
+          <div class="col-md-6"><span class="text-muted">Case ID:</span><br><a href="{{ url_for('cases.case_details', case_id=evidence.case.id) }}" class="text-info fw-semibold">{{ evidence.case.case_code }}</a></div>
+          <div class="col-md-6"><span class="text-muted">Uploaded By:</span><br>{{ evidence.uploaded_by.full_name }}</div>
+          <div class="col-md-6"><span class="text-muted">Evidence Type:</span><br>{{ evidence.evidence_type|upper }}</div>
+          <div class="col-md-6"><span class="text-muted">Detected Format:</span><br>{{ evidence.detected_format or 'N/A' }}</div>
+          <div class="col-md-6"><span class="text-muted">MIME Type:</span><br>{{ evidence.mime_type or 'N/A' }}</div>
+          <div class="col-md-6"><span class="text-muted">Size (bytes):</span><br>{{ evidence.file_size }}</div>
+          <div class="col-12">
+            <span class="text-muted">Recorded SHA-256 Digest:</span>
+            <div class="d-flex align-items-center gap-2 mt-1">
+              <span class="hash-pill flex-grow-1">{{ evidence.sha256_hash }}</span>
+              <button type="button" class="btn btn-sm btn-outline-info" data-copy-text="{{ evidence.sha256_hash }}"><i class="bi bi-clipboard"></i></button>
+            </div>
+          </div>
+          {% if evidence.evidence_type == 'file' %}
+          <div class="col-12">
+            <div class="p-2 rounded bg-dark border border-secondary small">
+              <div class="text-info fw-semibold mb-1">Preservation Separation</div>
+              <div><strong>Original Evidence:</strong> Preserved read-only in vault (never modified by forensic tools).</div>
+              <div><strong>Analysis Copy:</strong> Isolated working copy used for metadata &amp; signature extraction.</div>
+            </div>
+          </div>
+          {% else %}
+          <div class="col-12">
+            <span class="text-muted">Archived Suspicious URL (Offline):</span>
+            <div class="hash-pill mt-1 text-warning">{{ evidence.submitted_url }}</div>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          {% if evidence.evidence_type == 'file' %}
+          <a href="{{ url_for('evidence.download_analysis_copy', evidence_id=evidence.id) }}" class="btn btn-sm btn-outline-info"><i class="bi bi-download me-1"></i> Export Working Copy</a>
+          {% if has_endpoint('forensics.run_file_analysis') %}
+          <form method="post" action="{{ url_for('forensics.run_file_analysis', evidence_id=evidence.id) }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-cyber"><i class="bi bi-search me-1"></i> Run Forensic &amp; Metadata Analysis</button>
+          </form>
+          {% endif %}
+          {% elif has_endpoint('url_forensics.analyze_url_view') %}
+          <a href="{{ url_for('url_forensics.analyze_url_view', case_id=evidence.case_id, evidence_id=evidence.id, url=evidence.submitted_url) }}" class="btn btn-sm btn-cyber"><i class="bi bi-globe2 me-1"></i> Analyze URL</a>
+          {% endif %}
+          {% if has_endpoint('integrity.verify_evidence') %}
+          <form method="post" action="{{ url_for('integrity.verify_evidence', evidence_id=evidence.id) }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-patch-check me-1"></i> Verify Integrity</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-link-45deg text-info me-2"></i>Chain of Custody ({{ evidence.custody_logs|length }})</h2>
+      </div>
+      <div class="cyber-card-body">
+        {% for log in evidence.custody_logs %}
+        <div class="border-start border-info ps-3 pb-3 mb-2">
+          <div class="d-flex justify-content-between small">
+            <strong class="text-info">{{ log.action_performed }}</strong>
+            <span class="text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+          </div>
+          <div class="small text-light">{{ log.action_description }}</div>
+          <div class="small text-muted">Actor: {{ log.actor.full_name }} &bull; Hash: <code class="text-info">{{ log.current_hash[:16] }}...</code></div>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No custody events logged.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Operations Overview{% endblock %}
+{% block page_title %}Cybercrime Investigation Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div class="stat-label">Total Cases</div>
+      <div class="stat-value text-info">{{ stats.total_cases }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div class="stat-label">Active Cases</div>
+      <div class="stat-value text-primary">{{ stats.active_cases }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div class="stat-label">Completed Cases</div>
+      <div class="stat-value text-success">{{ stats.completed_cases }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div class="stat-label">Evidence Items</div>
+      <div class="stat-value">{{ stats.total_evidence }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div class="stat-label">Phishing Detected</div>
+      <div class="stat-value text-danger">{{ stats.phishing_detected }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div class="stat-label">Legitimate URLs</div>
+      <div class="stat-value text-success">{{ stats.legitimate_detected }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-pie-chart text-info me-2"></i>Case Status Distribution</h2>
+        <span class="badge badge-soft-cyan">Live DB Counts</span>
+      </div>
+      <div class="cyber-card-body">
+        <canvas id="caseStatusChart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-shield-exclamation text-info me-2"></i>URL Classification Breakdown</h2>
+        <span class="badge badge-soft-secondary">AI Predictions</span>
+      </div>
+      <div class="cyber-card-body">
+        <canvas id="urlDetectionChart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="cyber-card">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-activity text-info me-2"></i>Recent Investigation Activities</h2>
+      </div>
+      <div class="cyber-card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-cyber align-middle">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Case</th>
+                <th>Action</th>
+                <th>Investigator</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in recent_custody %}
+              <tr>
+                <td class="small text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td class="small fw-semibold">{{ log.case.case_code }}</td>
+                <td><span class="badge badge-soft-cyan">{{ log.action_performed }}</span></td>
+                <td class="small">{{ log.actor.full_name }}</td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="4" class="text-center text-muted py-4">No custody or evidence activity recorded yet.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="cyber-card">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-folder2 text-info me-2"></i>Recent Cases</h2>
+        {% if has_endpoint('cases.create_case') %}
+        <a href="{{ url_for('cases.create_case') }}" class="btn btn-sm btn-cyber"><i class="bi bi-plus-lg"></i> New Case</a>
+        {% endif %}
+      </div>
+      <div class="cyber-card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-cyber align-middle">
+            <thead>
+              <tr>
+                <th>Case ID</th>
+                <th>Title</th>
+                <th>Priority</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in recent_cases %}
+              <tr>
+                <td class="mono small text-info">{{ item.case_code }}</td>
+                <td class="small">
+                  {% if has_endpoint('cases.case_details') %}
+                  <a href="{{ url_for('cases.case_details', case_id=item.id) }}" class="text-light text-decoration-none">{{ item.title }}</a>
+                  {% else %}
+                  {{ item.title }}
+                  {% endif %}
+                </td>
+                <td><span class="badge badge-soft-warning">{{ item.priority }}</span></td>
+                <td><span class="badge badge-soft-secondary">{{ item.status }}</span></td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="4" class="text-center text-muted py-4">No investigation cases created yet.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const statusLabels = {{ status_chart['labels'] | tojson }};
+const statusValues = {{ status_chart['values'] | tojson }};
+
+new Chart(document.getElementById('caseStatusChart'), {
+  type: 'doughnut',
+  data: {
+    labels: statusLabels.length ? statusLabels : ['No Cases Yet'],
+    datasets: [{
+      data: statusValues.length ? statusValues : [1],
+      backgroundColor: statusValues.length
+        ? ['#3b82f6', '#22d3ee', '#f59e0b', '#10b981', '#64748b']
+        : ['#1e293b'],
+      borderColor: '#0f172a',
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } }
+  }
+});
+
+new Chart(document.getElementById('urlDetectionChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Phishing Detected', 'Legitimate URLs'],
+    datasets: [{
+      label: 'Predictions',
+      data: [{{ stats.phishing_detected }}, {{ stats.legitimate_detected }}],
+      backgroundColor: ['rgba(244, 63, 94, 0.7)', 'rgba(16, 185, 129, 0.7)'],
+      borderColor: ['#f43f5e', '#10b981'],
+      borderWidth: 1,
+      borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      y: { beginAtZero: true, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+      x: { ticks: { color: '#cbd5e1' }, grid: { display: false } }
+    },
+    plugins: { legend: { display: false } }
+  }
+});
+</script>
+{% endblock %}

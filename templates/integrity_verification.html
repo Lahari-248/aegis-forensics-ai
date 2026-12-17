@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Integrity Verification | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Cryptographic Tamper Detection{% endblock %}
+{% block page_title %}Evidence Integrity Verification{% endblock %}
+
+{% block content %}
+<div class="alert alert-info small mb-4">
+  <i class="bi bi-patch-check me-1"></i>
+  <strong>Verification Policy:</strong> Verification recalculates the SHA-256 hash directly from the preserved original evidence and compares it against the baseline recorded hash without ever overwriting the original hash.
+</div>
+
+<div class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-shield-check text-info me-2"></i>Verify Preserved Evidence</h2>
+    <form method="get" class="d-flex gap-2">
+      <select class="form-select form-select-sm" name="case_id" onchange="this.form.submit()">
+        <option value="">All Cases</option>
+        {% for c in cases %}
+        <option value="{{ c.id }}" {% if selected_case_id == c.id %}selected{% endif %}>{{ c.case_code }} &mdash; {{ c.title }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Evidence ID</th>
+            <th>Case</th>
+            <th>Artifact</th>
+            <th>Original SHA-256 Hash</th>
+            <th>Current Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in evidence_items %}
+          <tr>
+            <td class="mono small text-info">{{ ev.evidence_code }}</td>
+            <td class="mono small">{{ ev.case.case_code }}</td>
+            <td class="small">{{ ev.submitted_url or ev.original_filename }}</td>
+            <td><span class="hash-pill">{{ ev.sha256_hash[:24] }}...</span></td>
+            <td>
+              <span class="badge {{ 'badge-soft-danger' if ev.status == 'Integrity Mismatch' else ('badge-soft-success' if ev.status == 'Verified' else 'badge-soft-cyan') }}">
+                {{ ev.status }}
+              </span>
+            </td>
+            <td>
+              <form method="post" action="{{ url_for('integrity.verify_evidence', evidence_id=ev.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-cyber"><i class="bi bi-patch-check me-1"></i> Verify Now</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No evidence available for verification.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-journal-medical text-info me-2"></i>Integrity Verification Audit Log</h2>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Evidence</th>
+            <th>Case</th>
+            <th>Result</th>
+            <th>Original SHA-256</th>
+            <th>Recalculated SHA-256</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for chk in checks %}
+          <tr>
+            <td class="small text-muted text-nowrap">{{ chk.verified_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td class="mono small text-info">{{ chk.evidence.evidence_code }}</td>
+            <td class="mono small">{{ chk.case.case_code }}</td>
+            <td>
+              <span class="badge {{ 'badge-soft-success' if chk.result_status == 'INTEGRITY VERIFIED' else ('badge-soft-danger' if chk.result_status == 'INTEGRITY MISMATCH' else 'badge-soft-warning') }}">
+                {{ chk.result_status }}
+              </span>
+            </td>
+            <td class="mono small">{{ chk.original_sha256[:16] }}...</td>
+            <td class="mono small">{{ (chk.recalculated_sha256[:16] ~ '...') if chk.recalculated_sha256 else 'UNAVAILABLE' }}</td>
+            <td class="small">{{ chk.details }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No integrity checks executed yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

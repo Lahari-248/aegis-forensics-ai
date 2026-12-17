@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}AI Detection | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}ML &amp; Deep Learning Classification{% endblock %}
+{% block page_title %}AI-Based Phishing URL Detection{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-cpu text-info me-2"></i>Run Phishing Prediction</h2>
+        <span class="badge badge-soft-cyan">0 = Legitimate &bull; 1 = Phishing</span>
+      </div>
+      <div class="cyber-card-body">
+        {% if not available_models %}
+          <div class="alert alert-warning small">
+            No trained model artifacts found yet. Visit <a href="{{ url_for('ai_detection.model_comparison') }}" class="alert-link">Model Comparison</a> to train the models first.
+          </div>
+        {% endif %}
+        <form method="post" action="{{ url_for('ai_detection.detect_phishing') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if prefill_url_analysis_id %}
+          <input type="hidden" name="url_analysis_id" value="{{ prefill_url_analysis_id }}">
+          {% endif %}
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="case_id">Investigation Case</label>
+            <select class="form-select" id="case_id" name="case_id" required>
+              <option value="">Select Case...</option>
+              {% for c in cases %}
+              <option value="{{ c.id }}" {% if prefill_case_id == c.id %}selected{% endif %}>{{ c.case_code }} &mdash; {{ c.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="evidence_id">Optional Linked URL Evidence</label>
+            <select class="form-select" id="evidence_id" name="evidence_id">
+              <option value="">None (Direct Case URL)</option>
+              {% for ev in url_evidence %}
+              <option value="{{ ev.id }}">{{ ev.evidence_code }} &mdash; {{ ev.submitted_url[:50] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="url">Target URL (Offline Inference)</label>
+            <input type="text" class="form-control" id="url" name="url" value="{{ prefill_url }}" placeholder="https://secure-login-verify.example.com/auth" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="model_name">Select Trained Model</label>
+            <select class="form-select" id="model_name" name="model_name" required>
+              {% for m in available_models %}
+              <option value="{{ m }}" {% if m == default_model %}selected{% endif %}>{{ m }}{% if m == default_model %} (Best Ranked){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-cyber w-100" {% if not available_models %}disabled{% endif %}>
+            <i class="bi bi-shield-shaded me-1"></i> Classify URL &amp; Generate SHAP/LIME
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-activity text-info me-2"></i>Latest Classification &amp; Explanation</h2>
+        {% if active_pred %}
+        <span class="badge {{ 'badge-soft-danger' if active_pred.predicted_label == 1 else 'badge-soft-success' }}">
+          {{ active_pred.predicted_class }} (Label {{ active_pred.predicted_label }})
+        </span>
+        {% endif %}
+      </div>
+      <div class="cyber-card-body">
+        {% if active_pred %}
+          <div class="hash-pill mb-3">{{ active_pred.target_url }}</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <div class="stat-card">
+                <div class="stat-label">Model Used</div>
+                <div class="h5 mb-0 fw-bold text-info">{{ active_pred.model_name }}</div>
+                <div class="small text-muted">{{ active_pred.model_type }} Architecture</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="stat-card">
+                <div class="stat-label">Model Confidence</div>
+                <div class="h5 mb-0 fw-bold">{{ (active_pred.confidence * 100)|round(2) }}%</div>
+                <div class="small text-muted">Phishing Prob: {{ (active_pred.phishing_probability * 100)|round(2) }}%</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="stat-card">
+                <div class="stat-label">Case Reference</div>
+                <div class="h6 mb-0 fw-bold mono text-info">{{ active_pred.case.case_code }}</div>
+                <div class="small text-muted">{{ active_pred.predicted_at.strftime('%Y-%m-%d %H:%M') }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded bg-dark border border-info mb-3">
+            <div class="small text-info fw-bold mb-1"><i class="bi bi-chat-square-quote me-1"></i>Natural-Language Model Explanation</div>
+            <div class="small">{{ active_pred.natural_language_explanation }}</div>
+          </div>
+
+          <a href="{{ url_for('ai_detection.explainable_ai_view', prediction_id=active_pred.id) }}" class="btn btn-sm btn-outline-info">
+            <i class="bi bi-diagram-3 me-1"></i> Open Full SHAP &amp; LIME Dashboard
+          </a>
+        {% else %}
+          <p class="small text-muted mb-0">Run a prediction on the left to view model confidence, probability, and SHAP/LIME reasoning.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-list-check text-info me-2"></i>Prediction History</h2>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Target URL</th>
+            <th>Model</th>
+            <th>Prediction</th>
+            <th>Confidence</th>
+            <th>Timestamp</th>
+            <th>Explain</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in predictions %}
+          <tr>
+            <td class="mono small">{{ p.case.case_code }}</td>
+            <td class="small text-truncate" style="max-width: 260px;">{{ p.target_url }}</td>
+            <td class="small">{{ p.model_name }} ({{ p.model_type }})</td>
+            <td><span class="badge {{ 'badge-soft-danger' if p.predicted_label == 1 else 'badge-soft-success' }}">{{ p.predicted_class }}</span></td>
+            <td class="small fw-semibold">{{ (p.confidence * 100)|round(1) }}%</td>
+            <td class="small text-muted">{{ p.predicted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td><a href="{{ url_for('ai_detection.explainable_ai_view', prediction_id=p.id) }}" class="btn btn-sm btn-outline-info">SHAP/LIME</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No AI predictions executed yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

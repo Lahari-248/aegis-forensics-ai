@@ -1,0 +1,158 @@
+{
+  "training_run_id": "RUN-20261217-140721-0190f7",
+  "dataset_name": "phiusiil_phishing_urls.csv",
+  "url_column": "URL",
+  "target_column": "label",
+  "label_mapping": {
+    "raw '1'": "0 (Legitimate)",
+    "raw '0'": "1 (Phishing)"
+  },
+  "sample_count": 24000,
+  "train_count": 19200,
+  "test_count": 4800,
+  "feature_names": [
+    "url_length",
+    "domain_length",
+    "path_length",
+    "query_length",
+    "dot_count",
+    "subdomain_count",
+    "has_ip_address",
+    "uses_https",
+    "has_at_symbol",
+    "hyphen_count",
+    "underscore_count",
+    "slash_count",
+    "qmark_count",
+    "equal_count",
+    "ampersand_count",
+    "special_char_count",
+    "digit_count",
+    "digit_ratio",
+    "letter_ratio",
+    "uses_url_shortener",
+    "suspicious_keyword_count",
+    "has_double_slash_redirect",
+    "has_non_standard_port",
+    "url_entropy"
+  ],
+  "best_model": "CNN",
+  "models": [
+    {
+      "model_name": "Random Forest",
+      "model_family": "ML",
+      "status": "Trained",
+      "notes": "24 offline lexical URL features",
+      "accuracy": 0.9958,
+      "precision": 0.9995,
+      "recall": 0.9907,
+      "f1_score": 0.9951,
+      "roc_auc": 0.999,
+      "confusion_matrix": [
+        [
+          2749,
+          1
+        ],
+        [
+          19,
+          2031
+        ]
+      ],
+      "training_time_sec": 0.59,
+      "is_best_model": false
+    },
+    {
+      "model_name": "XGBoost",
+      "model_family": "ML",
+      "status": "Trained",
+      "notes": "24 offline lexical URL features",
+      "accuracy": 0.9954,
+      "precision": 0.999,
+      "recall": 0.9902,
+      "f1_score": 0.9946,
+      "roc_auc": 0.9981,
+      "confusion_matrix": [
+        [
+          2748,
+          2
+        ],
+        [
+          20,
+          2030
+        ]
+      ],
+      "training_time_sec": 1.496,
+      "is_best_model": false
+    },
+    {
+      "model_name": "CNN",
+      "model_family": "DL",
+      "status": "Trained",
+      "notes": "Character-sequence URL representation (len=200)",
+      "accuracy": 0.999,
+      "precision": 1.0,
+      "recall": 0.9976,
+      "f1_score": 0.9988,
+      "roc_auc": 0.9992,
+      "confusion_matrix": [
+        [
+          2750,
+          0
+        ],
+        [
+          5,
+          2045
+        ]
+      ],
+      "training_time_sec": 37.151,
+      "is_best_model": true
+    },
+    {
+      "model_name": "Bi-LSTM",
+      "model_family": "DL",
+      "status": "Trained",
+      "notes": "Character-sequence URL representation (len=200)",
+      "accuracy": 0.994,
+      "precision": 1.0,
+      "recall": 0.9859,
+      "f1_score": 0.9929,
+      "roc_auc": 0.9986,
+      "confusion_matrix": [
+        [
+          2750,
+          0
+        ],
+        [
+          29,
+          2021
+        ]
+      ],
+      "training_time_sec": 155.129,
+      "is_best_model": false
+    },
+    {
+      "model_name": "CNN-BiLSTM",
+      "model_family": "DL",
+      "status": "Trained",
+      "notes": "Character-sequence URL representation (len=200)",
+      "accuracy": 0.9988,
+      "precision": 1.0,
+      "recall": 0.9971,
+      "f1_score": 0.9985,
+      "roc_auc": 0.9994,
+      "confusion_matrix": [
+        [
+          2750,
+          0
+        ],
+        [
+          6,
+          2044
+        ]
+      ],
+      "training_time_sec": 99.371,
+      "is_best_model": false
+    }
+  ],
+  "trained_at": "2026-12-17T14:12:36.565389+00:00"
+}

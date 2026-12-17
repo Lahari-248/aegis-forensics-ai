@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Evidence Management | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Evidence Preservation Vault{% endblock %}
+{% block page_title %}Digital Evidence Management{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-file-earmark-arrow-up text-info me-2"></i>Upload Digital File Evidence</h2>
+        <span class="badge badge-soft-cyan">Max {{ max_mb }} MB</span>
+      </div>
+      <div class="cyber-card-body">
+        <p class="small text-muted">Original files are preserved read-only and hashed via SHA-256. Forensic operations run exclusively on an isolated working copy without executing the file.</p>
+        <form method="post" action="{{ url_for('evidence.upload_evidence') }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="evidence_type" value="file">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="file_case_id">Associated Case</label>
+            <select class="form-select" id="file_case_id" name="case_id" required>
+              <option value="">Select Case...</option>
+              {% for c in cases %}
+              <option value="{{ c.id }}" {% if selected_case_id == c.id %}selected{% endif %}>{{ c.case_code }} &mdash; {{ c.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="evidence_file">Evidence File ({{ allowed_extensions|join(', ') }})</label>
+            <input type="file" class="form-control" id="evidence_file" name="evidence_file" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="file_notes">Acquisition Notes</label>
+            <input type="text" class="form-control" id="file_notes" name="notes" placeholder="Source device, acquisition context...">
+          </div>
+          <button type="submit" class="btn btn-cyber"><i class="bi bi-shield-lock me-1"></i> Preserve &amp; Hash Evidence</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-link text-info me-2"></i>Archive Suspicious URL Evidence</h2>
+        <span class="badge badge-soft-warning">Offline Only (Never Visited)</span>
+      </div>
+      <div class="cyber-card-body">
+        <p class="small text-muted">Record suspicious phishing or fraud URLs for lexical forensic inspection and ML/DL detection. The system never fetches or executes remote URLs.</p>
+        <form method="post" action="{{ url_for('evidence.upload_evidence') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="evidence_type" value="url">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="url_case_id">Associated Case</label>
+            <select class="form-select" id="url_case_id" name="case_id" required>
+              <option value="">Select Case...</option>
+              {% for c in cases %}
+              <option value="{{ c.id }}" {% if selected_case_id == c.id %}selected{% endif %}>{{ c.case_code }} &mdash; {{ c.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="submitted_url">Suspicious URL</label>
+            <input type="url" class="form-control" id="submitted_url" name="submitted_url" placeholder="https://suspicious-login.example.com/verify" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="url_notes">Source Context</label>
+            <input type="text" class="form-control" id="url_notes" name="notes" placeholder="Reported in phishing email header...">
+          </div>
+          <button type="submit" class="btn btn-outline-info"><i class="bi bi-archive me-1"></i> Record URL Evidence</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-hdd-stack text-info me-2"></i>Preserved Evidence Inventory ({{ evidence_items|length }})</h2>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Evidence ID</th>
+            <th>Case</th>
+            <th>Type</th>
+            <th>Filename / Target</th>
+            <th>Size</th>
+            <th>SHA-256 Hash</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in evidence_items %}
+          <tr>
+            <td class="mono small text-info">{{ ev.evidence_code }}</td>
+            <td class="mono small">{{ ev.case.case_code }}</td>
+            <td><span class="badge badge-soft-secondary">{{ ev.evidence_type|upper }}</span></td>
+            <td class="small text-truncate" style="max-width: 240px;">{{ ev.submitted_url or ev.original_filename }}</td>
+            <td class="small text-muted">{{ ev.file_size }} B</td>
+            <td><span class="hash-pill">{{ ev.sha256_hash[:20] }}...</span></td>
+            <td><span class="badge badge-soft-cyan">{{ ev.status }}</span></td>
+            <td><a href="{{ url_for('evidence.evidence_details', evidence_id=ev.id) }}" class="btn btn-sm btn-outline-info">Details</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-4">No evidence uploaded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

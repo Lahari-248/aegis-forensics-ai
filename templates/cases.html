@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Case Management | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Investigation Cases{% endblock %}
+{% block page_title %}Case Management{% endblock %}
+
+{% block content %}
+<div class="cyber-card mb-4">
+  <div class="cyber-card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="q">Search Cases</label>
+        <input type="text" class="form-control" id="q" name="q" value="{{ filters.q }}" placeholder="Case ID, title, or category">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold" for="status">Status</label>
+        <select class="form-select" id="status" name="status">
+          <option value="">All Statuses</option>
+          {% for st in statuses %}
+          <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold" for="priority">Priority</label>
+        <select class="form-select" id="priority" name="priority">
+          <option value="">All Priorities</option>
+          {% for pr in priorities %}
+          <option value="{{ pr }}" {% if filters.priority == pr %}selected{% endif %}>{{ pr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-info w-100"><i class="bi bi-funnel"></i> Filter</button>
+        <a href="{{ url_for('cases.create_case') }}" class="btn btn-cyber"><i class="bi bi-plus-lg"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-folder2-open text-info me-2"></i>Registered Investigation Cases ({{ cases|length }})</h2>
+    <a href="{{ url_for('cases.create_case') }}" class="btn btn-sm btn-cyber"><i class="bi bi-plus-square me-1"></i> Create Case</a>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Case ID</th>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Lead Investigator</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Created (UTC)</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in cases %}
+          <tr>
+            <td class="mono small text-info fw-semibold">{{ c.case_code }}</td>
+            <td class="fw-semibold">{{ c.title }}</td>
+            <td class="small text-muted">{{ c.category }}</td>
+            <td class="small">{{ c.investigator.full_name }}</td>
+            <td><span class="badge badge-soft-warning">{{ c.priority }}</span></td>
+            <td><span class="badge badge-soft-cyan">{{ c.status }}</span></td>
+            <td class="small text-muted">{{ c.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>
+              <a href="{{ url_for('cases.case_details', case_id=c.id) }}" class="btn btn-sm btn-outline-info">Open Case</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="text-center text-muted py-4">No cases match the selected filters.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

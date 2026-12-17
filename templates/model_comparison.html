@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Model Comparison | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Experimental Evaluation{% endblock %}
+{% block page_title %}ML &amp; Deep Learning Model Comparison{% endblock %}
+
+{% block content %}
+{% if latest_run %}
+<div class="alert alert-info small mb-4">
+  <strong>Latest Training Run:</strong> <span class="mono">{{ latest_run.training_run_id }}</span> &bull;
+  <strong>Dataset:</strong> {{ latest_run.dataset_name }} ({{ latest_run.sample_count }} cleaned samples: {{ latest_run.train_count }} train / {{ latest_run.test_count }} test) &bull;
+  <strong>Target Column:</strong> <code>{{ latest_run.target_column }}</code>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-bar-chart-line text-info me-2"></i>Actual Evaluation Metrics Comparison</h2>
+        <span class="badge badge-soft-cyan">Composite Selection: F1 + ROC-AUC + Recall</span>
+      </div>
+      <div class="cyber-card-body">
+        <canvas id="modelMetricsChart" height="260"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-stopwatch text-info me-2"></i>Training Time (Seconds)</h2>
+      </div>
+      <div class="cyber-card-body">
+        <canvas id="trainingTimeChart" height="260"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="h6 mb-0 fw-bold"><i class="bi bi-table text-info me-2"></i>Model Evaluation Table &amp; Confusion Matrices</h2>
+  </div>
+  <div class="cyber-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-cyber align-middle">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Family</th>
+            <th>Status</th>
+            <th>Accuracy</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>F1-Score</th>
+            <th>ROC-AUC</th>
+            <th>Train Time</th>
+            <th>Confusion Matrix [[TN, FP], [FN, TP]]</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in parsed_models %}
+          {% set m = item.row %}
+          <tr>
+            <td class="fw-bold">
+              {{ m.model_name }}
+              {% if m.is_best_model %}
+              <span class="badge badge-soft-success ms-1">Best Model</span>
+              {% endif %}
+            </td>
+            <td><span class="badge badge-soft-secondary">{{ m.model_family }}</span></td>
+            <td><span class="badge {{ 'badge-soft-cyan' if m.status == 'Trained' else 'badge-soft-warning' }}">{{ m.status }}</span></td>
+            <td>{{ (m.accuracy * 100)|round(2) ~ '%' if m.accuracy is not none else 'N/A' }}</td>
+            <td>{{ (m.precision * 100)|round(2) ~ '%' if m.precision is not none else 'N/A' }}</td>
+            <td>{{ (m.recall * 100)|round(2) ~ '%' if m.recall is not none else 'N/A' }}</td>
+            <td class="fw-bold text-info">{{ (m.f1_score * 100)|round(2) ~ '%' if m.f1_score is not none else 'N/A' }}</td>
+            <td>{{ m.roc_auc|round(4) if m.roc_auc is not none else 'N/A' }}</td>
+            <td class="small">{{ m.training_time_sec|round(2) ~ 's' if m.training_time_sec is not none else 'N/A' }}</td>
+            <td class="mono small">{{ item.confusion_matrix if item.confusion_matrix else m.notes }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="10" class="text-center text-muted py-4">No model training runs recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-filetype-csv text-info me-2"></i>Upload &amp; Inspect Custom CSV Dataset</h2>
+      </div>
+      <div class="cyber-card-body">
+        <p class="small text-muted">Upload a phishing URL CSV dataset to inspect raw label distributions before training (never assumes 0/1 meaning blindly).</p>
+        <form method="post" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="upload_inspect">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold" for="dataset_csv">CSV Dataset File</label>
+            <input type="file" class="form-control" id="dataset_csv" name="dataset_csv" accept=".csv">
+          </div>
+          <button type="submit" class="btn btn-outline-info w-100"><i class="bi bi-search me-1"></i> Inspect Dataset Labels</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-gear-wide-connected text-info me-2"></i>Configure Target Mapping &amp; Train Models</h2>
+      </div>
+      <div class="cyber-card-body">
+        {% if dataset_inspection %}
+        <div class="small mb-3 p-2 rounded bg-dark border border-secondary">
+          <strong class="text-info">Inspected: {{ dataset_inspection.filename }}</strong> ({{ dataset_inspection.preview_row_count_checked }} preview rows)
+          {% for col, summary in dataset_inspection.label_summaries.items() %}
+          <div class="mt-1">
+            <strong>Column <code>{{ col }}</code>:</strong>
+            {% for raw_val, info in summary.items() %}
+              <span class="badge badge-soft-secondary ms-1">val={{ raw_val }} (n={{ info.count }}) e.g. {{ info.sample_urls[0] if info.sample_urls else '' }}</span>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="train">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Dataset CSV</label>
+              <select class="form-select form-select-sm" name="dataset_name">
+                {% for csv_name in available_csvs %}
+                <option value="{{ csv_name }}" {% if csv_name == inspected_path_name %}selected{% endif %}>{{ csv_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">URL Column</label>
+              <input type="text" class="form-control form-control-sm" name="url_column" value="{{ dataset_inspection.suggested_url_column if dataset_inspection else 'URL' }}" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Target Column</label>
+              <input type="text" class="form-control form-control-sm" name="target_column" value="{{ dataset_inspection.suggested_target_column if dataset_inspection else 'label' }}" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Raw Value = Phishing (1)</label>
+              <input type="text" class="form-control form-control-sm" name="phishing_raw_value" value="0" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Raw Value = Legitimate (0)</label>
+              <input type="text" class="form-control form-control-sm" name="legitimate_raw_value" value="1" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Sample Cap</label>
+              <input type="number" class="form-control form-control-sm" name="max_samples" value="8000" min="100" max="50000">
+            </div>
+          </div>
+          <div class="form-check mt-3 mb-3">
+            <input class="form-check-input" type="checkbox" name="include_dl" value="yes" id="includeDl" checked>
+            <label class="form-check-label small" for="includeDl">Also train CNN, Bi-LSTM, and CNN-BiLSTM Deep Learning models</label>
+          </div>
+          <button type="submit" class="btn btn-cyber"><i class="bi bi-play-circle me-1"></i> Run Dataset Preprocessing &amp; Train Models</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const modelsData = [
+  {% for item in parsed_models %}
+  {% if item.row.status == 'Trained' %}
+  {
+    name: {{ item.row.model_name | tojson }},
+    accuracy: {{ item.row.accuracy or 0 }},
+    precision: {{ item.row.precision or 0 }},
+    recall: {{ item.row.recall or 0 }},
+    f1: {{ item.row.f1_score or 0 }},
+    auc: {{ item.row.roc_auc or 0 }},
+    time: {{ item.row.training_time_sec or 0 }}
+  },
+  {% endif %}
+  {% endfor %}
+];
+
+if (modelsData.length) {
+  new Chart(document.getElementById('modelMetricsChart'), {
+    type: 'bar',
+    data: {
+      labels: modelsData.map(m => m.name),
+      datasets: [
+        { label: 'Accuracy', data: modelsData.map(m => m.accuracy), backgroundColor: 'rgba(59,130,246,0.75)' },
+        { label: 'Precision', data: modelsData.map(m => m.precision), backgroundColor: 'rgba(34,211,238,0.75)' },
+        { label: 'Recall', data: modelsData.map(m => m.recall), backgroundColor: 'rgba(245,158,11,0.75)' },
+        { label: 'F1-Score', data: modelsData.map(m => m.f1), backgroundColor: 'rgba(16,185,129,0.85)' },
+        { label: 'ROC-AUC', data: modelsData.map(m => m.auc), backgroundColor: 'rgba(168,85,247,0.75)' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { min: 0, max: 1.0, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+        x: { ticks: { color: '#e2e8f0' }, grid: { display: false } }
+      },
+      plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } }
+    }
+  });
+
+  new Chart(document.getElementById('trainingTimeChart'), {
+    type: 'bar',
+    data: {
+      labels: modelsData.map(m => m.name),
+      datasets: [{
+        label: 'Seconds',
+        data: modelsData.map(m => m.time),
+        backgroundColor: 'rgba(34,211,238,0.65)',
+        borderColor: '#22d3ee',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+        y: { ticks: { color: '#e2e8f0' }, grid: { display: false } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+</script>
+{% endblock %}

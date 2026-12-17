@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Create Case | {{ config.APP_NAME }}{% endblock %}
+{% block page_kicker %}Case Intake{% endblock %}
+{% block page_title %}Create New Investigation Case{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="cyber-card">
+      <div class="cyber-card-header">
+        <h2 class="h6 mb-0 fw-bold"><i class="bi bi-folder-plus text-info me-2"></i>New Cybercrime Investigation File</h2>
+        <span class="badge badge-soft-cyan">Auto-Generates Unique Case ID</span>
+      </div>
+      <div class="cyber-card-body">
+        <form method="post" action="{{ url_for('cases.create_case') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label small fw-semibold" for="title">Case Title</label>
+              <input type="text" class="form-control" id="title" name="title" value="{{ form_data.get('title', '') }}" placeholder="e.g. Corporate Credential Phishing Incident" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="incident_date">Incident Date (Optional)</label>
+              <input type="date" class="form-control" id="incident_date" name="incident_date" value="{{ form_data.get('incident_date', '') }}">
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="category">Cybercrime Category</label>
+              <select class="form-select" id="category" name="category" required>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="priority">Priority</label>
+              <select class="form-select" id="priority" name="priority">
+                {% for pr in priorities %}
+                <option value="{{ pr }}" {% if form_data.get('priority', 'Medium') == pr %}selected{% endif %}>{{ pr }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold" for="status">Initial Status</label>
+              <select class="form-select" id="status" name="status">
+                {% for st in statuses %}
+                <option value="{{ st }}" {% if form_data.get('status', 'Open') == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-12">
+              <label class="form-label small fw-semibold" for="lead_investigator_id">Lead Investigator</label>
+              <select class="form-select" id="lead_investigator_id" name="lead_investigator_id">
+                {% for inv in investigators %}
+                <option value="{{ inv.id }}" {% if inv.id == current_user.id %}selected{% endif %}>
+                  {{ inv.full_name }} ({{ inv.username }}{% if inv.badge_id %} - {{ inv.badge_id }}{% endif %})
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold" for="description">Incident &amp; Investigation Scope Description</label>
+              <textarea class="form-control" id="description" name="description" rows="4" placeholder="Summarize reported incident, affected assets, and initial scope..." required>{{ form_data.get('description', '') }}</textarea>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between mt-4">
+            <a href="{{ url_for('cases.list_cases') }}" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-cyber"><i class="bi bi-check2-circle me-1"></i> Create Case</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
